@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TBC 数据爬虫 — 仪表盘</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <nav class="nav">
+        <div class="nav-inner">
+            <a href="/" class="nav-brand">TBC 数据爬虫</a>
+            <div class="nav-links">
+                <a href="/" class="active">仪表盘</a>
+                <a href="/export">导出数据</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container">
+        <h1>仪表盘</h1>
+
+        <!-- 统计卡片 -->
+        <section id="stats-section">
+            <div class="stats-grid" id="stats-grid">
+                <div class="card loading">加载中...</div>
+            </div>
+        </section>
+
+        <!-- 控制面板 -->
+        <section class="card" id="control-panel">
+            <h2>爬虫控制</h2>
+            <div class="control-row">
+                <select id="zone-select">
+                    <option value="all">全部 5 个区域</option>
+                    <option value="12">艾尔文森林</option>
+                    <option value="40">西部荒野</option>
+                    <option value="10">暮色森林</option>
+                    <option value="33">荆棘谷</option>
+                    <option value="46">燃烧平原</option>
+                </select>
+                <button id="btn-start" class="btn btn-primary" onclick="startCrawl()">开始爬取</button>
+                <button id="btn-stop" class="btn btn-danger" onclick="stopCrawl()" style="display:none">停止</button>
+            </div>
+        </section>
+
+        <!-- 进度 -->
+        <section class="card" id="progress-section" style="display:none">
+            <h2>爬取进度</h2>
+            <div class="progress-bar">
+                <div class="progress-fill" id="progress-fill" style="width:0%"></div>
+            </div>
+            <div class="progress-info">
+                <span id="progress-text">准备中...</span>
+                <span id="progress-percent">0%</span>
+            </div>
+            <div class="progress-detail" id="progress-detail"></div>
+        </section>
+    </main>
+
+    <script>
+        // ── 加载统计 ──
+        async function loadStats() {
+            const res = await fetch('/api/stats');
+            const data = await res.json();
+            const grid = document.getElementById('stats-grid');
+            grid.innerHTML = '';
+
+            const grand = data.total;
+
+            // 总览卡片
+            grid.innerHTML = `
+                <div class="stat-card highlight">
+                    <div class="stat-value">${grand.grand}</div>
+                    <div class="stat-label">任务总数</div>
+                    <div class="stat-sub">有详情 ${grand.detail}</div>
+                </div>
+            `;
+
+            // 各区域卡片
+            for (const z of data.zones) {
+                grid.innerHTML += `
+                    <div class="stat-card">
+                        <div class="stat-value">${z.total}</div>
+                        <div class="stat-label">${z.zone_name}</div>
+                        <div class="stat-sub">有详情 ${z.with_detail}</div>
+                    </div>
+                `;
+            }
+
+            // 类型分布
+            if (data.categories) {
+                let cats = data.categories.map(c => `${c.category_name} ${c.cnt}`).join(' · ');
+                document.getElementById('stats-section').innerHTML += `
+                    <div class="stat-tags">${cats}</div>
+                `;
+            }
+        }
+
+        // ── 进度轮询 ──
+        let pollTimer = null;
+
+        async function pollProgress() {
+            const res = await fetch('/api/progress');
+            const p = await res.json();
+
+            const section = document.getElementById('progress-section');
+            const fill = document.getElementById('progress-fill');
+            const text = document.getElementById('progress-text');
+            const percent = document.getElementById('progress-percent');
+            const detail = document.getElementById('progress-detail');
+
+            if (p.status === 'idle') {
+                section.style.display = 'none';
+                document.getElementById('btn-start').disabled = false;
+                clearInterval(pollTimer);
+                pollTimer = null;
+                return;
+            }
+
+            section.style.display = 'block';
+            document.getElementById('btn-start').disabled = true;
+
+            fill.style.width = p.percent + '%';
+            percent.textContent = p.percent + '%';
+
+            if (p.status === 'running') {
+                document.getElementById('btn-stop').style.display = 'inline-block';
+                document.getElementById('btn-start').style.display = 'none';
+                text.textContent = p.zone_name
+                    ? `${p.zone_name}: ${p.zone_done}/${p.zone_total}`
+                    : '准备中...';
+                detail.textContent = p.current_quest
+                    ? `当前: ${p.current_quest}`
+                    : `已获取 ${p.detail_found} 个详情`;
+            } else if (p.status === 'done') {
+                document.getElementById('btn-stop').style.display = 'none';
+                document.getElementById('btn-start').style.display = 'inline-block';
+                text.textContent = p.message || '完成！';
+                detail.textContent = `耗时 ${p.elapsed || 0} 秒`;
+                clearInterval(pollTimer);
+                pollTimer = null;
+                loadStats();
+            } else if (p.status === 'error') {
+                document.getElementById('btn-stop').style.display = 'none';
+                document.getElementById('btn-start').style.display = 'inline-block';
+                text.textContent = '出错: ' + p.message;
+                clearInterval(pollTimer);
+                pollTimer = null;
+            }
+        }
+
+        function startPolling() {
+            if (pollTimer) clearInterval(pollTimer);
+            pollTimer = setInterval(pollProgress, 1500);
+            pollProgress();
+        }
+
+        // ── 操作 ──
+        async function startCrawl() {
+            const zoneSelect = document.getElementById('zone-select');
+            const zones = zoneSelect.value;
+
+            const form = new FormData();
+            form.append('zones', zones);
+
+            const res = await fetch('/api/crawl/start', { method: 'POST', body: form });
+            const data = await res.json();
+            if (data.error) {
+                alert(data.error);
+                return;
+            }
+            startPolling();
+        }
+
+        async function stopCrawl() {
+            await fetch('/api/crawl/stop', { method: 'POST' });
+        }
+
+        // ── 初始化 ──
+        loadStats();
+        // 检查是否有进行中的爬虫
+        fetch('/api/progress').then(r => r.json()).then(p => {
+            if (p.status === 'running') startPolling();
+        });
+    </script>
+</body>
+</html>

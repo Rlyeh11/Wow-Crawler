@@ -1,0 +1,190 @@
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #f0f2f5;
+    color: #333;
+    line-height: 1.6;
+}
+
+/* 导航 */
+.nav {
+    background: #1a1a2e;
+    color: #fff;
+    padding: 0 24px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+}
+.nav-inner {
+    max-width: 1100px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    height: 56px;
+    gap: 32px;
+}
+.nav-brand {
+    font-size: 18px;
+    font-weight: 700;
+    color: #e94560;
+    text-decoration: none;
+}
+.nav-links { display: flex; gap: 16px; }
+.nav-links a {
+    color: #ccc;
+    text-decoration: none;
+    font-size: 14px;
+    padding: 4px 0;
+    border-bottom: 2px solid transparent;
+    transition: 0.2s;
+}
+.nav-links a:hover, .nav-links a.active {
+    color: #fff;
+    border-bottom-color: #e94560;
+}
+
+/* 主容器 */
+.container {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 24px;
+}
+h1 { font-size: 24px; margin-bottom: 20px; }
+
+/* 卡片 */
+.card {
+    background: #fff;
+    border-radius: 8px;
+    padding: 20px;
+    margin-bottom: 16px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+}
+.card h2 { font-size: 16px; margin-bottom: 12px; color: #555; }
+
+/* 统计网格 */
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 12px;
+    margin-bottom: 12px;
+}
+.stat-card {
+    background: #fff;
+    border-radius: 8px;
+    padding: 16px;
+    text-align: center;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+}
+.stat-card.highlight {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: #fff;
+}
+.stat-value { font-size: 32px; font-weight: 700; }
+.stat-label { font-size: 14px; color: #888; margin-top: 4px; }
+.stat-card.highlight .stat-label { color: rgba(255,255,255,0.8); }
+.stat-sub { font-size: 12px; color: #aaa; margin-top: 2px; }
+.stat-tags {
+    font-size: 13px;
+    color: #666;
+    padding: 8px 0 0;
+}
+
+/* 进度条 */
+.progress-bar {
+    height: 24px;
+    background: #e9ecef;
+    border-radius: 12px;
+    overflow: hidden;
+    margin-bottom: 8px;
+}
+.progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #667eea, #764ba2);
+    border-radius: 12px;
+    transition: width 0.5s ease;
+}
+.progress-info {
+    display: flex;
+    justify-content: space-between;
+    font-size: 14px;
+    color: #666;
+}
+.progress-detail {
+    font-size: 13px;
+    color: #888;
+    margin-top: 4px;
+}
+
+/* 控制行 */
+.control-row {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+}
+.control-row select {
+    padding: 8px 12px;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    font-size: 14px;
+    flex: 1;
+    max-width: 240px;
+}
+
+/* 按钮 */
+.btn {
+    padding: 8px 20px;
+    border: none;
+    border-radius: 6px;
+    font-size: 14px;
+    cursor: pointer;
+    transition: 0.2s;
+}
+.btn:disabled { opacity: 0.6; cursor: not-allowed; }
+.btn-primary { background: #667eea; color: #fff; }
+.btn-primary:hover:not(:disabled) { background: #5a6fd6; }
+.btn-danger { background: #e94560; color: #fff; }
+.btn-danger:hover:not(:disabled) { background: #d63851; }
+.btn-lg { padding: 12px 32px; font-size: 16px; }
+
+/* 复选框组 */
+.checkbox-all {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 14px;
+    font-weight: 600;
+}
+.checkbox-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+}
+.checkbox-group label {
+    font-size: 14px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+.field-group {
+    margin-bottom: 12px;
+    padding: 12px;
+    background: #f8f9fa;
+    border-radius: 6px;
+}
+.field-group h3 {
+    font-size: 13px;
+    color: #666;
+    margin-bottom: 8px;
+    font-weight: 600;
+}
+
+/* 导出状态 */
+.export-status {
+    margin-left: 12px;
+    font-size: 14px;
+    color: #666;
+}
+
+/* 加载 */
+.loading { text-align: center; color: #999; padding: 40px; }

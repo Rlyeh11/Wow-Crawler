@@ -1,7 +1,7 @@
 """80.dvg.cn 任务爬虫"""
 
 import asyncio
-from typing import Optional
+from typing import Callable, Optional
 
 import httpx
 
@@ -23,13 +23,30 @@ class DvgQuestCrawler:
 
     HOST = "https://80.dvg.cn"
 
-    def __init__(self, db_path: Optional[str] = None):
+    def __init__(
+        self,
+        db_path: Optional[str] = None,
+        progress_callback: Optional[Callable] = None,
+    ):
+        """
+        Args:
+            db_path: 数据库路径
+            progress_callback: 进度回调，签名 (zone_name, zone_total, zone_done, detail_found, current_name)
+        """
         self.client = httpx.AsyncClient(
             timeout=REQUEST_TIMEOUT,
             headers={"User-Agent": "Mozilla/5.0"},
         )
         self.parser = DvgQuestParser()
         self.db_path = db_path
+        self.progress_callback = progress_callback
+
+    def _emit_progress(self, zone_name: str = "", zone_total: int = 0,
+                       zone_done: int = 0, detail_found: int = 0,
+                       current_name: str = ""):
+        """发出进度回调"""
+        if self.progress_callback:
+            self.progress_callback(zone_name, zone_total, zone_done, detail_found, current_name)
 
     async def crawl_zone(self, zone_id: int) -> int:
         """
@@ -43,15 +60,20 @@ class DvgQuestCrawler:
         """
         zone_name = ZONES.get(zone_id, f"未知区域({zone_id})")
         print(f"\n{'='*50}")
-        print(f"📌 开始爬取: {zone_name} (zone_id={zone_id})")
+        print(f"开始爬取: {zone_name} (zone_id={zone_id})")
         print(f"{'='*50}")
+
+        self._emit_progress(zone_name=zone_name, zone_done=0)
 
         # ── Step 1: 列表页 ──
         list_url = f"{self.HOST}/?quests=0.{zone_id}"
         print(f"  列表页: {list_url}")
         r = await self.client.get(list_url)
         quests = self.parser.parse_list_page(r.text, zone_id)
-        print(f"  ✅ 列表页获取: {len(quests)} 个任务")
+        zone_total = len(quests)
+        print(f"  列表页获取: {zone_total} 个任务")
+
+        self._emit_progress(zone_name=zone_name, zone_total=zone_total, zone_done=0)
 
         if not quests:
             return 0
@@ -60,38 +82,42 @@ class DvgQuestCrawler:
         success_count = 0
         for i, quest in enumerate(quests, 1):
             detail_url = f"{self.HOST}/?quest={quest.quest_id}"
+            quest_name = quest.name
             try:
                 r2 = await self.client.get(detail_url)
                 if self.parser.has_detail_page(r2.text):
                     quest = self.parser.parse_detail_page(r2.text, quest)
                     success_count += 1
-                # 进度显示
+                # 进度
                 if i % 10 == 0 or i == len(quests):
-                    print(f"  ⏳ 详情进度: {i}/{len(quests)} (已获取 {success_count} 个详情)")
+                    print(f"  详情进度: {i}/{zone_total} (已获取 {success_count} 个详情)")
             except Exception as e:
-                print(f"  ⚠️  详情页失败 ID={quest.quest_id}: {e}")
+                print(f"  详情失败 ID={quest.quest_id}: {e}")
 
+            self._emit_progress(zone_name, zone_total, i, success_count, quest_name)
             await asyncio.sleep(PAGE_INTERVAL)
 
         # ── Step 3: 写入数据库 ──
         await self._save_to_db(quests)
 
-        print(f"\n  ✅ {zone_name} 完成: {len(quests)} 条写入数据库")
-        return len(quests)
+        print(f"\n  {zone_name} 完成: {zone_total} 条写入数据库")
+        return zone_total
 
-    async def crawl_all_zones(self, zone_ids: Optional[list[int]] = None) -> int:
+    async def crawl_all_zones(self, zone_ids: Optional[list[int]] = None,
+                              pre_total: int = 0) -> int:
         """爬取指定区域列表（默认全部5个区域）"""
         if zone_ids is None:
             zone_ids = sorted(ZONES.keys())
+
+        self._emit_progress(zone_name="准备中...", zone_total=pre_total, zone_done=0)
 
         total = 0
         for zid in zone_ids:
             count = await self.crawl_zone(zid)
             total += count
 
-        print(f"\n{'='*50}")
-        print(f"🎉 全部完成！共 {total} 条任务")
-        print(f"{'='*50}")
+        self._emit_progress(zone_name="", zone_total=total, zone_done=total, current_name="全部完成")
+        print(f"\n全部完成！共 {total} 条任务")
         return total
 
     async def _save_to_db(self, quests: list) -> None:

@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TBC 数据爬虫 — 导出数据</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <nav class="nav">
+        <div class="nav-inner">
+            <a href="/" class="nav-brand">TBC 数据爬虫</a>
+            <div class="nav-links">
+                <a href="/">仪表盘</a>
+                <a href="/export" class="active">导出数据</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container">
+        <h1>导出数据</h1>
+
+        <form id="export-form" onsubmit="return doExport(event)">
+            <!-- 区域选择 -->
+            <section class="card">
+                <h2>区域筛选</h2>
+                <label class="checkbox-all">
+                    <input type="checkbox" id="zone-all" checked onchange="toggleAllZones()">
+                    全选
+                </label>
+                <div class="checkbox-group" id="zone-group">
+                    <label><input type="checkbox" name="zones" value="10" checked> 暮色森林</label>
+                    <label><input type="checkbox" name="zones" value="12" checked> 艾尔文森林</label>
+                    <label><input type="checkbox" name="zones" value="33" checked> 荆棘谷</label>
+                    <label><input type="checkbox" name="zones" value="40" checked> 西部荒野</label>
+                    <label><input type="checkbox" name="zones" value="46" checked> 燃烧平原</label>
+                </div>
+            </section>
+
+            <!-- 字段选择 -->
+            <section class="card">
+                <h2>导出字段</h2>
+                <label class="checkbox-all">
+                    <input type="checkbox" id="field-all" checked onchange="toggleAllFields()">
+                    全选
+                </label>
+                <div id="field-groups"></div>
+            </section>
+
+            <!-- 操作 -->
+            <section class="card">
+                <button type="submit" class="btn btn-primary btn-lg" id="btn-export">
+                    📥 导出 CSV
+                </button>
+                <span id="export-status" class="export-status"></span>
+            </section>
+        </form>
+    </main>
+
+    <script>
+        // ── 加载字段分组 ──
+        let fieldGroups = [];
+
+        async function loadFields() {
+            const res = await fetch('/api/fields');
+            const data = await res.json();
+            fieldGroups = data.groups;
+            const container = document.getElementById('field-groups');
+            container.innerHTML = '';
+
+            for (const group of data.groups) {
+                let html = `<div class="field-group"><h3>${group.name}</h3><div class="checkbox-group">`;
+                for (const f of group.fields) {
+                    html += `<label><input type="checkbox" name="fields" value="${f.key}" checked> ${f.label}</label>`;
+                }
+                html += '</div></div>';
+                container.innerHTML += html;
+            }
+        }
+
+        // ── 全选/取消 ──
+        function toggleAllZones() {
+            const checked = document.getElementById('zone-all').checked;
+            document.querySelectorAll('#zone-group input[name="zones"]').forEach(cb => cb.checked = checked);
+        }
+
+        function toggleAllFields() {
+            const checked = document.getElementById('field-all').checked;
+            document.querySelectorAll('#field-groups input[name="fields"]').forEach(cb => cb.checked = checked);
+        }
+
+        // ── 导出 ──
+        async function doExport(event) {
+            event.preventDefault();
+            const btn = document.getElementById('btn-export');
+            const status = document.getElementById('export-status');
+            btn.disabled = true;
+            status.textContent = '导出中...';
+
+            // 收集选中的区域
+            const zoneCbs = document.querySelectorAll('#zone-group input[name="zones"]:checked');
+            const zones = Array.from(zoneCbs).map(cb => cb.value).join(',');
+
+            // 收集选中的字段
+            const fieldCbs = document.querySelectorAll('#field-groups input[name="fields"]:checked');
+            const fields = Array.from(fieldCbs).map(cb => cb.value).join(',');
+
+            if (!fields) {
+                status.textContent = '请至少选择一个字段';
+                btn.disabled = false;
+                return;
+            }
+
+            const form = new FormData();
+            form.append('zones', zones || 'all');
+            form.append('fields', fields);
+            form.append('format', 'csv');
+
+            try {
+                const res = await fetch('/api/export', { method: 'POST', body: form });
+                if (!res.ok) throw new Error('导出失败');
+
+                const blob = await res.blob();
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `tbc_quests_export.csv`;
+                a.click();
+                URL.revokeObjectURL(url);
+
+                status.textContent = '✅ 导出成功！';
+            } catch (e) {
+                status.textContent = '❌ ' + e.message;
+            }
+
+            btn.disabled = false;
+        }
+
+        loadFields();
+    </script>
+</body>
+</html>
