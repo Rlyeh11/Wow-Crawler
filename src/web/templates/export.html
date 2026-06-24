@@ -47,10 +47,25 @@
                 <div id="field-groups"></div>
             </section>
 
+            <!-- 选项 -->
+            <section class="card">
+                <h2>导出选项</h2>
+                <label class="checkbox-item">
+                    <input type="checkbox" id="with-items" checked>
+                    <strong>包含物品名称和图标</strong>
+                    <span class="hint">将物品ID解析为名称，并生成图标URL</span>
+                </label>
+                <div class="hint-box">
+                    物品图标来源: wow.zamimg.com<br>
+                    item_rewards / item_choices 将输出为:
+                    <code>[{"id": ID, "qty": N, "name": "名称", "icon_url": "..."}]</code>
+                </div>
+            </section>
+
             <!-- 操作 -->
             <section class="card">
                 <button type="submit" class="btn btn-primary btn-lg" id="btn-export">
-                    📥 导出 CSV
+                    导出 CSV
                 </button>
                 <span id="export-status" class="export-status"></span>
             </section>
@@ -115,6 +130,8 @@
             form.append('zones', zones || 'all');
             form.append('fields', fields);
             form.append('format', 'csv');
+            const withItems = document.getElementById('with-items').checked;
+            form.append('with_items', withItems ? '1' : '0');
 
             try {
                 const res = await fetch('/api/export', { method: 'POST', body: form });

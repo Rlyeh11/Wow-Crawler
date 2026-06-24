@@ -171,6 +171,7 @@ async def api_export(
     zones: str = Form("all"),
     fields: str = Form(""),
     format: str = Form("csv"),
+    with_items: str = Form("0"),
 ):
     """导出数据为 CSV"""
     conn = get_connection()
@@ -204,6 +205,40 @@ async def api_export(
 
         cur = conn.execute(sql, params)
         rows = [dict(r) for r in cur.fetchall()]
+
+        # 解析物品名称和图标（如果启用）
+        resolve_items = with_items in ("1", "true", "yes")
+        item_data: dict[int, dict] = {}
+        if resolve_items:
+            cur_i = conn.execute("SELECT id, name, icon FROM items WHERE name != ''")
+            for r_i in cur_i.fetchall():
+                item_data[r_i["id"]] = {"name": r_i["name"], "icon": r_i["icon"]}
+
+            for row in rows:
+                for field in ["item_rewards", "item_choices"]:
+                    raw = row.get(field, "")
+                    if raw:
+                        try:
+                            items = json.loads(raw)
+                            resolved = []
+                            for item in items:
+                                if isinstance(item, list) and len(item) >= 2:
+                                    iid = int(item[0])
+                                    info = item_data.get(iid, {})
+                                    icon_url = (
+                                        f"https://wow.zamimg.com/images/wow/icons/medium/{info.get('icon', '')}.jpg"
+                                        if info.get("icon") else ""
+                                    )
+                                    resolved.append({
+                                        "id": iid,
+                                        "qty": item[1],
+                                        "name": info.get("name", f"未知({iid})"),
+                                        "icon": info.get("icon", ""),
+                                        "icon_url": icon_url,
+                                    })
+                            row[field] = json.dumps(resolved, ensure_ascii=False)
+                        except (json.JSONDecodeError, ValueError):
+                            pass
 
         # 写 CSV
         output = io.StringIO()
