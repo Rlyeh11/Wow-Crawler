@@ -53,15 +53,14 @@ def _progress_callback(zone_name: str, zone_total: int,
 
 @app.get("/", response_class=HTMLResponse)
 async def dashboard(request: Request):
-    return templates.TemplateResponse("dashboard.html", {"request": request})
+    return templates.TemplateResponse(request, "dashboard.html")
 
 
 @app.get("/export", response_class=HTMLResponse)
 async def export_page(request: Request):
     zones = await _get_zone_list()
     fields = _get_available_fields()
-    return templates.TemplateResponse("export.html", {
-        "request": request,
+    return templates.TemplateResponse(request, "export.html", {
         "zones": zones,
         "fields": fields,
     })

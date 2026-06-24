@@ -78,6 +78,17 @@ def build_parser() -> argparse.ArgumentParser:
         "--list-fields", action="store_true",
         help="列出所有可用字段",
     )
+    export_parser.add_argument(
+        "--with-items", action="store_true",
+        help="将物品ID解析为名称（从 items 表关联）",
+    )
+
+    # ── items 子命令 ──
+    items_parser = sub.add_parser("items", help="从列表页提取物品/装备数据")
+    items_parser.add_argument(
+        "--stats", action="store_true",
+        help="显示物品统计",
+    )
 
     # ── web 子命令 ──
     web_parser = sub.add_parser("web", help="启动 Web 管理后台")
@@ -229,17 +240,105 @@ def cmd_export(args: argparse.Namespace) -> int:
             print("没有数据可导出")
             return 0
 
+        # 构建物品名称映射（如果启用了 --with-items）
+        item_names: dict[int, str] = {}
+        if args.with_items:
+            cur = conn.execute("SELECT id, name FROM items WHERE name != ''")
+            item_names = {r["id"]: r["name"] for r in cur.fetchall()}
+
+        # 转为 dict 并替换物品ID为名称
+        import json as _json
+        out_rows = []
+        for r in rows:
+            row = dict(r)
+            if args.with_items:
+                for field in ["item_rewards", "item_choices"]:
+                    raw = row.get(field, "")
+                    if raw:
+                        try:
+                            items = _json.loads(raw)
+                            resolved = []
+                            for item in items:
+                                if isinstance(item, list) and len(item) >= 2:
+                                    iid = int(item[0])
+                                    name = item_names.get(iid, f"未知({iid})")
+                                    resolved.append([iid, item[1], name])
+                            row[field] = _json.dumps(resolved, ensure_ascii=False)
+                        except (_json.JSONDecodeError, ValueError):
+                            pass
+            out_rows.append(row)
+
         # 写 CSV
         os.makedirs(os.path.dirname(args.output) or ".", exist_ok=True)
         with open(args.output, "w", newline="", encoding="utf-8-sig") as f:
-            writer = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
+            writer = csv.DictWriter(f, fieldnames=list(out_rows[0].keys()))
             writer.writeheader()
-            writer.writerows(dict(r) for r in rows)
+            writer.writerows(out_rows)
 
         print(f"导出完成: {args.output} ({len(rows)} 条)")
         return len(rows)
     finally:
         conn.close()
+
+
+# ── 物品 ──
+
+async def cmd_items(args: argparse.Namespace) -> int:
+    """提取物品数据"""
+    if args.stats:
+        from src.database.db import get_connection, init_database
+        conn = get_connection()
+        init_database(conn)
+        try:
+            cur = conn.execute("SELECT COUNT(*) as cnt FROM items")
+            total = cur.fetchone()["cnt"]
+
+            cur2 = conn.execute("""
+                SELECT quality, COUNT(*) as cnt FROM items
+                WHERE quality > 0 GROUP BY quality ORDER BY quality
+            """)
+            quality_map = {1: "白色", 2: "绿色", 3: "蓝色", 4: "紫色"}
+            print(f"物品总数: {total}")
+            print("品质分布:")
+            for r in cur2.fetchall():
+                label = quality_map.get(r["quality"], f"未知({r['quality']})")
+                print(f"  {label}: {r['cnt']}")
+
+            # 用 Python 解析 JSON 统计引用次数
+            import json as _json
+            item_refs: dict[int, int] = {}
+            cur3 = conn.execute("SELECT item_rewards, item_choices FROM quests")
+            for r in cur3.fetchall():
+                for field in ["item_rewards", "item_choices"]:
+                    val = r[field]
+                    if val:
+                        try:
+                            for item in _json.loads(val):
+                                if isinstance(item, list) and len(item) >= 1:
+                                    iid = int(item[0])
+                                    item_refs[iid] = item_refs.get(iid, 0) + 1
+                        except (_json.JSONDecodeError, ValueError):
+                            pass
+            top = sorted(item_refs.items(), key=lambda x: -x[1])[:10]
+            print("\n最常作为奖励的物品:")
+            for iid, refs in top:
+                cur4 = conn.execute("SELECT name FROM items WHERE id = ?", (iid,))
+                row = cur4.fetchone()
+                name = row["name"] if row else f"未知({iid})"
+                print(f"  {name} (ID={iid}): {refs} 次")
+
+        finally:
+            conn.close()
+        return 0
+
+    from src.crawlers.dvg_quests import DvgQuestCrawler
+    crawler = DvgQuestCrawler()
+    try:
+        total = await crawler.crawl_items()
+        print(f"\n物品数据已保存到: data/tbc_quests.db")
+        return total
+    finally:
+        await crawler.close()
 
 
 # ── Web ──
@@ -268,6 +367,9 @@ def cli():
         sys.exit(cmd_query(args))
     elif args.command == "export":
         sys.exit(cmd_export(args))
+    elif args.command == "items":
+        total = asyncio.run(cmd_items(args))
+        sys.exit(0 if total is not None and total > 0 else 1)
     elif args.command == "web":
         sys.exit(cmd_web(args))
     else:

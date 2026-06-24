@@ -190,6 +190,33 @@ class DvgQuestParser:
         return content.strip()
 
     @classmethod
+    def extract_items(cls, html: str) -> list[dict]:
+        """
+        从列表页 HTML 中提取 g_items 数据。
+        返回: [{"id": int, "name": str, "quality": int, "icon": str}, ...]
+        """
+        match = re.search(
+            r'var _ = g_items;(.*?)(?=var _ = g_quests|\$\(function|</script>)',
+            html, re.DOTALL,
+        )
+        if not match:
+            return []
+
+        items = []
+        for item_id, data_str in re.findall(r'_\[(\d+)\]\s*=\s*(\{[^}]+\})', match.group(1)):
+            try:
+                data = json.loads(data_str)
+                items.append({
+                    "id": int(item_id),
+                    "name": data.get("name_zhcn", ""),
+                    "quality": data.get("quality", 0),
+                    "icon": data.get("icon", ""),
+                })
+            except json.JSONDecodeError:
+                continue
+        return items
+
+    @classmethod
     def _zone_name(cls, zone_id: int) -> str:
         from src.database.models import ZONES
         return ZONES.get(zone_id, "")

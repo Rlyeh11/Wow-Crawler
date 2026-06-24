@@ -99,11 +99,22 @@ def init_database(conn: sqlite3.Connection) -> None:
         )
     """)
 
+    # ── 物品表 ──
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS items (
+            id       INTEGER PRIMARY KEY,
+            name     TEXT DEFAULT '',
+            quality  INTEGER DEFAULT 0,
+            icon     TEXT DEFAULT '',
+            source   TEXT DEFAULT 'list'   -- list=列表页, detail=详情页
+        )
+    """)
+
     # ── 向后兼容：如果缺少 objectives 列则添加 ──
     try:
         cursor.execute("ALTER TABLE quests ADD COLUMN objectives TEXT DEFAULT ''")
     except sqlite3.OperationalError:
-        pass  # 列已存在
+        pass
 
     # ── 索引 ──
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_quests_zone ON quests(zone_id)")

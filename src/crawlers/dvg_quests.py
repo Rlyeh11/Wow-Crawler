@@ -120,6 +120,42 @@ class DvgQuestCrawler:
         print(f"\n全部完成！共 {total} 条任务")
         return total
 
+    async def crawl_items(self) -> int:
+        """
+        从所有区域列表页提取物品数据，写入 items 表。
+        """
+        all_items: dict[int, dict] = {}
+
+        for zone_id in sorted(ZONES.keys()):
+            list_url = f"{self.HOST}/?quests=0.{zone_id}"
+            try:
+                r = await self.client.get(list_url)
+                items = self.parser.extract_items(r.text)
+                for item in items:
+                    iid = item["id"]
+                    if iid not in all_items and item["name"]:
+                        all_items[iid] = item
+                print(f"  {ZONES[zone_id]}: 提取 {len(items)} 个物品")
+            except Exception as e:
+                print(f"  {ZONES[zone_id]}: 失败 {e}")
+
+        # 保存到数据库
+        conn = get_connection(self.db_path)
+        try:
+            init_database(conn)
+            cursor = conn.cursor()
+            for item in all_items.values():
+                cursor.execute("""
+                    INSERT OR REPLACE INTO items (id, name, quality, icon, source)
+                    VALUES (?, ?, ?, ?, 'list')
+                """, (item["id"], item["name"], item["quality"], item["icon"]))
+            conn.commit()
+            print(f"\n物品表写入完成: {len(all_items)} 条")
+        finally:
+            conn.close()
+
+        return len(all_items)
+
     async def _save_to_db(self, quests: list) -> None:
         """将 Quest 列表写入 SQLite"""
         conn = get_connection(self.db_path)
