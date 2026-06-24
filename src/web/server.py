@@ -29,7 +29,7 @@ from src.web.crawl_state import (
 
 HERE = Path(__file__).parent
 
-app = FastAPI(title="TBC 数据爬虫后台", version="0.1.0")
+app = FastAPI(title="WoW 数据爬虫后台", version="0.1.0")
 templates = Jinja2Templates(directory=str(HERE / "templates"))
 app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
 

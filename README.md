@@ -1,4 +1,4 @@
-# TBC/WLK 数据爬虫
+# WoW 数据爬虫
 
 魔兽世界任务数据爬取工具（数据源: https://80.dvg.cn）
 
@@ -86,7 +86,7 @@ http://localhost:8000
 ## 项目结构
 
 ```
-tbc-crawler/
+wow-crawler/
 ├── main.py                # CLI 入口
 ├── pyproject.toml         # 依赖管理（uv）
 ├── AGENTS.md              # 项目说明（AI 阅读用）

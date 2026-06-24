@@ -25,8 +25,8 @@ from src.database.models import ZONES
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="tbc-crawler",
-        description="魔兽世界 WLK 数据爬虫工具 (数据源: 80.dvg.cn)",
+        prog="wow-crawler",
+        description="魔兽世界数据爬虫工具 (数据源: 80.dvg.cn)",
     )
     sub = parser.add_subparsers(dest="command", required=True, help="子命令")
 
@@ -99,6 +99,10 @@ def build_parser() -> argparse.ArgumentParser:
     web_parser.add_argument(
         "--port", "-p", type=int, default=8000,
         help="监听端口（默认 8000）",
+    )
+    web_parser.add_argument(
+        "--dev", action="store_true",
+        help="开发模式，启用热加载（修改文件后自动重启）",
     )
 
     return parser
@@ -345,12 +349,28 @@ async def cmd_items(args: argparse.Namespace) -> int:
 
 def cmd_web(args: argparse.Namespace) -> int:
     import uvicorn
-    from src.web.server import app
 
-    print(f"启动 Web 后台: http://{args.host}:{args.port}")
-    print("  仪表盘: http://localhost:8000/")
-    print("  导出页: http://localhost:8000/export")
-    uvicorn.run(app, host=args.host, port=args.port)
+    mode = "开发模式(热加载)" if args.dev else "生产模式"
+    print(f"启动 Web 后台 [{mode}]")
+    print(f"  地址: http://{args.host}:{args.port}")
+    print(f"  仪表盘: http://localhost:{args.port}/")
+    print(f"  导出页: http://localhost:{args.port}/export")
+
+    if args.dev:
+        # 热加载模式下需要用字符串引用
+        uvicorn.run(
+            "src.web.server:app",
+            host=args.host,
+            port=args.port,
+            reload=True,
+        )
+    else:
+        from src.web.server import app
+        uvicorn.run(
+            app,
+            host=args.host,
+            port=args.port,
+        )
     return 0
 
 

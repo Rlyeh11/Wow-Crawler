@@ -1,7 +1,7 @@
 [project]
-name = "tbc-crawler"
+name = "wow-crawler"
 version = "0.1.0"
-description = "TBC 魔兽世界数据爬虫工具 — 任务、装备等游戏数据采集"
+description = "WoW 魔兽世界数据爬虫工具 — 任务、装备等游戏数据采集"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [

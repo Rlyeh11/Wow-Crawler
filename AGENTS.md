@@ -1,4 +1,4 @@
-# TBC/WLK 任务数据爬虫
+# WoW 任务数据爬虫
 
 ## 项目定位
 
@@ -7,7 +7,7 @@
 ## 目录结构
 
 ```
-tbc-crawler/
+wow-crawler/
 ├── main.py                  # CLI 入口（argparse）
 │   ├── quests               # 爬取任务
 │   ├── query                # 查询已爬数据
