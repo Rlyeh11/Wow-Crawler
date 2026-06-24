@@ -1,5 +1,5 @@
 """
-TBC/WLK 数据爬虫 CLI
+WoW 数据爬虫 CLI
 
 用法:
     uv run python main.py quests                # 爬取全部5个区域
