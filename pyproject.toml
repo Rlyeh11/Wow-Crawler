@@ -1,0 +1,17 @@
+[project]
+name = "tbc-crawler"
+version = "0.1.0"
+description = "TBC 魔兽世界数据爬虫工具 — 任务、装备等游戏数据采集"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "httpx>=0.27.0",
+    "beautifulsoup4>=4.12.0",
+    "lxml>=5.0.0",
+]
+
+[project.scripts]
+tbc-crawler = "main:cli"
+
+[tool.setuptools.packages.find]
+where = ["src"]

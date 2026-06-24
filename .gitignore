@@ -1,0 +1,42 @@
+# Python
+__pycache__/
+*.py[oc]
+*.so
+build/
+dist/
+wheels/
+*.egg-info/
+*.egg
+.Python
+
+# Virtual environments
+.venv/
+venv/
+.env/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Project runtime
+data/tbc_quests.db
+data/tbc_quests.csv
+data/*.csv
+data/*.db
+*.csv
+
+# Temp files (exploration)
+explore_*.py
+listview_*.json
+quest_detail_*.html
+page_sample*.html
+
+# OS
+.DS_Store
+Thumbs.db
+
+# OS
+.DS_Store
+Thumbs.db
