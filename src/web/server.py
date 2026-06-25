@@ -247,7 +247,7 @@ async def api_export(
         writer.writerows(rows)
 
         content = output.getvalue().encode("utf-8-sig")
-        filename = f"tbc_quests_export_{int(time.time())}.csv"
+        filename = f"wow_quests_export_{int(time.time())}.csv"
 
         return StreamingResponse(
             iter([content]),

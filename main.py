@@ -19,6 +19,7 @@ import asyncio
 import csv
 import os
 import sys
+import time
 
 from src.database.models import ZONES
 
@@ -63,8 +64,8 @@ def build_parser() -> argparse.ArgumentParser:
     # ── export 子命令 ──
     export_parser = sub.add_parser("export", help="导出数据为 CSV")
     export_parser.add_argument(
-        "-o", "--output", type=str, default="data/tbc_quests_export.csv",
-        help="输出文件路径（默认 data/tbc_quests_export.csv）",
+        "-o", "--output", type=str, default="",
+        help="输出文件路径（默认自动生成带时间戳的文件名）",
     )
     export_parser.add_argument(
         "--zone", "-z", type=int, action="append", dest="export_zones",
@@ -214,6 +215,12 @@ def cmd_export(args: argparse.Namespace) -> int:
 
     from src.database.db import get_connection, init_database
 
+    # 未指定输出文件时自动生成带时间戳的文件名
+    output_path = args.output
+    if not output_path:
+        ts = time.strftime("%Y%m%d_%H%M%S")
+        output_path = f"data/wow_quests_export_{ts}.csv"
+
     conn = get_connection()
     init_database(conn)
 
@@ -273,13 +280,13 @@ def cmd_export(args: argparse.Namespace) -> int:
             out_rows.append(row)
 
         # 写 CSV
-        os.makedirs(os.path.dirname(args.output) or ".", exist_ok=True)
-        with open(args.output, "w", newline="", encoding="utf-8-sig") as f:
+        os.makedirs(os.path.dirname(output_path) or ".", exist_ok=True)
+        with open(output_path, "w", newline="", encoding="utf-8-sig") as f:
             writer = csv.DictWriter(f, fieldnames=list(out_rows[0].keys()))
             writer.writeheader()
             writer.writerows(out_rows)
 
-        print(f"导出完成: {args.output} ({len(rows)} 条)")
+        print(f"导出完成: {output_path} ({len(rows)} 条)")
         return len(rows)
     finally:
         conn.close()
