@@ -21,21 +21,20 @@ venv/
 *.swo
 
 # Project runtime
-data/tbc_quests.db
-data/tbc_quests.csv
-data/*.csv
 data/*.db
+data/*.db-shm
+data/*.db-wal
+data/*.csv
 *.csv
 
-# Temp files (exploration)
+# Temp / exploration
 explore_*.py
 listview_*.json
 quest_detail_*.html
 page_sample*.html
 
-# OS
-.DS_Store
-Thumbs.db
+# Reference code (not part of active project)
+old/
 
 # OS
 .DS_Store
