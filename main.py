@@ -1,5 +1,5 @@
 """
-WoW 数据爬虫 CLI
+WoW 数据爬虫 CLI (数据源: db.nfuwow.com/80)
 
 用法:
     uv run python main.py quests                # 爬取全部5个区域
@@ -27,7 +27,7 @@ from src.database.models import ZONES
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="wow-crawler",
-        description="魔兽世界数据爬虫工具 (数据源: 80.dvg.cn)",
+        description="魔兽世界数据爬虫工具",
     )
     sub = parser.add_subparsers(dest="command", required=True, help="子命令")
 
