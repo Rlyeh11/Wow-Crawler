@@ -213,6 +213,14 @@ async def api_export(
         cur = conn.execute(sql, params)
         rows = [dict(r) for r in cur.fetchall()]
 
+        # zone_id 转换为区域名称（如果有导出 zone_id）
+        if "zone_id" in (col_names if col_names else []):
+            for row in rows:
+                if "zone_id" in row and row["zone_id"] is not None:
+                    zid = row["zone_id"]
+                    from src.database.models import ZONES as _zones
+                    row["zone_id"] = _zones.get(zid, zid)
+
         # 物品名称解析
         resolve_items = with_items in ("1", "true", "yes")
         item_data: dict[int, dict] = {}
@@ -304,7 +312,8 @@ def _get_fields_for_source(source: str) -> dict:
     base = {
         "id": "id", "name": "name",
         "level": "level", "req_level": "req_level",
-        "zone_name": "zone_name", "category_name": "category_name",
+        "zone_id": "zone_id", "zone_name": "zone_name",
+        "category_name": "category_name",
         "faction_name": "faction_name",
         "xp": "xp", "money": "money",
         "item_rewards": "item_rewards", "item_choices": "item_choices",
@@ -338,7 +347,8 @@ def _get_field_groups(source: str) -> list[dict]:
         {
             "name": "分类",
             "fields": [
-                {"key": "zone_name", "label": "区域"},
+                {"key": "zone_id", "label": "区域ID"},
+                {"key": "zone_name", "label": "区域名称"},
                 {"key": "category_name", "label": "类型"},
                 {"key": "faction_name", "label": "阵营"},
             ],

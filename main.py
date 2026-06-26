@@ -241,8 +241,8 @@ def cmd_query(args: argparse.Namespace) -> int:
 FIELDS_MAP = {
     "id": "id", "name": "name",
     "level": "level", "req_level": "req_level",
-    "zone_name": "zone_name", "category_name": "category_name",
-    "faction_name": "faction_name",
+    "zone_id": "zone_id", "zone_name": "zone_name",
+    "category_name": "category_name", "faction_name": "faction_name",
     "xp": "xp", "money": "money",
     "item_rewards": "item_rewards", "item_choices": "item_choices",
     "rep_rewards": "rep_rewards",
@@ -292,10 +292,20 @@ def cmd_export(args: argparse.Namespace) -> int:
             params = args.export_zones
         sql += " ORDER BY zone_id, level, id"
 
-        rows = conn.execute(sql, params).fetchall()
-        if not rows:
+        raw_rows = conn.execute(sql, params).fetchall()
+        if not raw_rows:
             print("没有数据可导出")
             return 0
+
+        # 转为 dict（sqlite3.Row 不支持修改）
+        rows = [dict(r) for r in raw_rows]
+
+        # zone_id 转换为区域名
+        if "zone_id" in cols:
+            for row in rows:
+                zid = row.get("zone_id")
+                if zid is not None:
+                    row["zone_id"] = ZONES.get(zid, zid)
 
         # 构建物品名称映射（如果启用了 --with-items）
         item_names: dict[int, str] = {}
