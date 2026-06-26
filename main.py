@@ -251,6 +251,22 @@ FIELDS_MAP = {
     "has_detail": "has_detail", "flags": "flags",
 }
 
+# 字段 key → CSV 中文表头
+FIELD_LABELS: dict[str, str] = {
+    "id": "ID", "name": "任务名称", "name_en": "英文名",
+    "level": "等级", "req_level": "要求等级",
+    "zone_id": "区域", "zone_name": "区域名称",
+    "category_name": "类型", "faction_name": "阵营",
+    "xp": "经验", "money": "金钱(铜板)",
+    "item_rewards": "物品奖励", "item_choices": "可选物品",
+    "rep_rewards": "声望奖励",
+    "objectives": "任务引导", "description": "描述",
+    "progress": "进行文本", "completion": "完成文本",
+    "has_detail": "有详情", "flags": "标志",
+    "start_npc": "接取NPC", "end_npc": "完成NPC",
+    "series_ids": "系列任务ID",
+}
+
 
 def cmd_export(args: argparse.Namespace) -> int:
     if args.list_fields:
@@ -351,11 +367,23 @@ def cmd_export(args: argparse.Namespace) -> int:
             out_rows.append(row)
 
         # 写 CSV
+        # CSV 表头用中文
+        if out_rows:
+            db_cols = list(out_rows[0].keys())
+            # 将数据库列名映射为中文表头
+            cn_headers = {}
+            for col in db_cols:
+                cn_headers[col] = FIELD_LABELS.get(col, col)
+            # 重命名第一行数据
+            renamed = []
+            for row in out_rows:
+                renamed.append({cn_headers[k]: v for k, v in row.items()})
+
         os.makedirs(os.path.dirname(output_path) or ".", exist_ok=True)
         with open(output_path, "w", newline="", encoding="utf-8-sig") as f:
-            writer = csv.DictWriter(f, fieldnames=list(out_rows[0].keys()))
+            writer = csv.DictWriter(f, fieldnames=list(cn_headers.values()))
             writer.writeheader()
-            writer.writerows(out_rows)
+            writer.writerows(renamed)
 
         print(f"导出完成: {output_path} ({len(rows)} 条)")
         return len(rows)

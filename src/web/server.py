@@ -269,11 +269,15 @@ async def api_export(
                         except (json.JSONDecodeError, ValueError):
                             pass
 
+        # CSV 表头用中文
         output = io.StringIO()
         if rows:
-            writer = csv.DictWriter(output, fieldnames=list(rows[0].keys()))
+            db_cols = list(rows[0].keys())
+            cn_headers = {col: FIELD_LABELS.get(col, col) for col in db_cols}
+            renamed = [{cn_headers[k]: v for k, v in row.items()} for row in rows]
+            writer = csv.DictWriter(output, fieldnames=list(cn_headers.values()))
             writer.writeheader()
-            writer.writerows(rows)
+            writer.writerows(renamed)
         content = output.getvalue().encode("utf-8-sig")
         filename = f"wow_quests_export_{source}_{int(time.time())}.csv"
         return StreamingResponse(
@@ -319,6 +323,23 @@ async def api_sources():
 
 
 # ── 字段配置 ──
+
+# CSV 中文表头
+FIELD_LABELS: dict[str, str] = {
+    "id": "ID", "name": "任务名称", "name_en": "英文名",
+    "level": "等级", "req_level": "要求等级",
+    "zone_id": "区域", "zone_name": "区域名称",
+    "category_name": "类型", "faction_name": "阵营",
+    "xp": "经验", "money": "金钱(铜板)",
+    "item_rewards": "物品奖励", "item_choices": "可选物品",
+    "rep_rewards": "声望奖励",
+    "objectives": "任务引导", "description": "描述",
+    "progress": "进行文本", "completion": "完成文本",
+    "has_detail": "有详情", "flags": "标志",
+    "start_npc": "接取NPC", "end_npc": "完成NPC",
+    "series_ids": "系列任务ID",
+}
+
 
 def _get_fields_for_source(source: str) -> dict:
     """字段 key → 数据库列名"""
