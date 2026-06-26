@@ -21,6 +21,16 @@
         <h1>导出数据</h1>
 
         <form id="export-form" onsubmit="return doExport(event)">
+            <!-- 数据源选择 -->
+            <section class="card">
+                <h2>数据源</h2>
+                <select id="source-select" onchange="onSourceChange()" class="source-select">
+                    <option value="nfuwow">新版 nfuwow (db.nfuwow.com/80)</option>
+                    <option value="old">旧版 80.dvg.cn</option>
+                </select>
+                <span id="source-info" class="source-info"></span>
+            </section>
+
             <!-- 区域选择 -->
             <section class="card">
                 <h2>区域筛选</h2>
@@ -28,13 +38,7 @@
                     <input type="checkbox" id="zone-all" checked onchange="toggleAllZones()">
                     全选
                 </label>
-                <div class="checkbox-group" id="zone-group">
-                    <label><input type="checkbox" name="zones" value="10" checked> 暮色森林</label>
-                    <label><input type="checkbox" name="zones" value="12" checked> 艾尔文森林</label>
-                    <label><input type="checkbox" name="zones" value="33" checked> 荆棘谷</label>
-                    <label><input type="checkbox" name="zones" value="40" checked> 西部荒野</label>
-                    <label><input type="checkbox" name="zones" value="46" checked> 燃烧平原</label>
-                </div>
+                <div class="checkbox-group" id="zone-group"></div>
             </section>
 
             <!-- 字段选择 -->
@@ -73,13 +77,41 @@
     </main>
 
     <script>
-        // ── 加载字段分组 ──
-        let fieldGroups = [];
+        // ── 当前数据源 ──
+        let currentSource = 'nfuwow';
+        let zonesData = [];
 
+        // ── 切换数据源 ──
+        async function onSourceChange() {
+            const sel = document.getElementById('source-select');
+            currentSource = sel.value;
+            document.getElementById('source-info').textContent = '加载中...';
+            await Promise.all([loadZones(), loadFields()]);
+            document.getElementById('source-info').textContent = '';
+        }
+
+        // ── 加载区域列表 ──
+        async function loadZones() {
+            const res = await fetch('/api/sources');
+            const sources = await res.json();
+            const src = sources.find(s => s.key === currentSource);
+            zonesData = src ? src.zones : [];
+
+            const container = document.getElementById('zone-group');
+            if (!src || !src.exists) {
+                container.innerHTML = '<span class="text-muted">该数据源暂无数据，请先爬取</span>';
+                return;
+            }
+            container.innerHTML = '';
+            for (const z of zonesData) {
+                container.innerHTML += `<label><input type="checkbox" name="zones" value="${z.id}" checked> ${z.name}</label>`;
+            }
+        }
+
+        // ── 加载字段分组 ──
         async function loadFields() {
-            const res = await fetch('/api/fields');
+            const res = await fetch(`/api/fields?source=${currentSource}`);
             const data = await res.json();
-            fieldGroups = data.groups;
             const container = document.getElementById('field-groups');
             container.innerHTML = '';
 
@@ -130,6 +162,7 @@
             form.append('zones', zones || 'all');
             form.append('fields', fields);
             form.append('format', 'csv');
+            form.append('source', currentSource);
             const withItems = document.getElementById('with-items').checked;
             form.append('with_items', withItems ? '1' : '0');
 

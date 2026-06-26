@@ -179,6 +179,24 @@ h1 { font-size: 24px; margin-bottom: 20px; }
     font-weight: 600;
 }
 
+/* 数据源选择 */
+.source-select {
+    padding: 8px 12px;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    font-size: 14px;
+    max-width: 320px;
+    margin-right: 12px;
+}
+.source-info {
+    font-size: 13px;
+    color: #999;
+}
+.text-muted {
+    color: #999;
+    font-size: 13px;
+}
+
 /* 导出选项 */
 .checkbox-item {
     display: flex;
