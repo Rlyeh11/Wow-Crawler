@@ -56,6 +56,10 @@ def build_parser() -> argparse.ArgumentParser:
         "--items", action="store_true",
         help="同时提取物品数据",
     )
+    nf_parser.add_argument(
+        "--npcs", action="store_true",
+        help="爬取完成后补充 NPC 名称数据",
+    )
 
     # ── query 子命令 ──
     query_parser = sub.add_parser("query", help="查询已爬取的任务数据")
@@ -154,6 +158,7 @@ async def cmd_nfuwow(args: argparse.Namespace) -> int:
         return 0
 
     from src.crawlers.nfuwow_quests import NfuwowQuestCrawler
+    from src.database.db import get_db_path, NFUWOW_DB
 
     crawler = NfuwowQuestCrawler()
     try:
@@ -161,7 +166,10 @@ async def cmd_nfuwow(args: argparse.Namespace) -> int:
         if args.items:
             item_total = await crawler.crawl_items()
             print(f"  物品: {item_total} 条")
-        print(f"\n数据已保存到: data/tbc_quests.db")
+        if args.npcs:
+            npc_total = await crawler.populate_npcs()
+            print(f"  NPC: {npc_total} 条")
+        print(f"\n数据已保存到: {get_db_path(NFUWOW_DB)}")
         return total
     finally:
         await crawler.close()

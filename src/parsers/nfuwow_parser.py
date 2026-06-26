@@ -118,10 +118,10 @@ class NfuwowQuestParser:
         quest.start_npc = start_npc
         quest.end_npc = end_npc
 
-        # 前置/后续任务 (从 Series 表中提取)
-        prev_q, next_q = cls._extract_quest_chain(html, quest.quest_id)
-        quest.prev_quest_id = prev_q
-        quest.next_quest_id = next_q
+        # 系列任务 ID 列表 (从 Series 表提取)
+        series_ids = cls._extract_quest_chain(html, quest.quest_id)
+        if series_ids:
+            quest.series_ids = json.dumps(series_ids)
 
         return quest
 
@@ -236,41 +236,50 @@ class NfuwowQuestParser:
         return start, end
 
     @classmethod
-    def _extract_quest_chain(cls, html: str, current_qid: int) -> tuple[Optional[int], Optional[int]]:
+    def _extract_quest_chain(cls, html: str, current_qid: int) -> list[int]:
         """
-        从 Series 表中提取前置/后续任务ID。
+        从 Series 表中提取整条任务链的 ID 列表。
+
         Series 表格式:
           1. <a href="?quest=239">前置任务名</a>
-          2. <b>当前任务名</b>  (当前任务, bold)
+          2. <b>当前任务名</b>  (当前任务)
           3. <a href="?quest=107">后续任务名</a>
+
+        Returns:
+            完整链路的 ID 数组，如 [239, current_qid, 107]
+            不存在系列则返回空列表
         """
         series_start = html.find('id="infobox-series"')
         if series_start < 0:
-            return None, None
+            return []
 
-        # 提取 series 区域
         series_end = html.find("</table>", series_start)
         if series_end < 0:
-            return None, None
+            return []
         series_html = html[series_start:series_end]
 
         # 找所有链接任务
-        chain = re.findall(r'<a href="\?quest=(\d+)"', series_html)
-        chain_ids = [int(q) for q in chain]
+        linked = re.findall(r'<a href="\?quest=(\d+)"', series_html)
+        chain = [int(q) for q in linked]
 
         # 找当前任务位置（<b> 标记）
         bold_match = re.search(r"<b>", series_html)
         if not bold_match:
-            return None, None
+            return chain  # 没有 bold 时返回全部链接
 
-        # 计算 bold 标签前的链接数（前置任务）
+        # 计算 bold 前的链接数
         before_bold = series_html[:bold_match.start()]
         prev_count = len(re.findall(r'<a href="\?quest=\d+"', before_bold))
 
-        prev_q = chain_ids[prev_count - 1] if prev_count > 0 and prev_count <= len(chain_ids) else None
-        next_q = chain_ids[prev_count] if prev_count < len(chain_ids) else None
+        # 构建完整链路: 前置 + 当前 + 后续
+        result = []
+        if prev_count > 0:
+            result.extend(chain[:prev_count])
+        result.append(current_qid)
+        if prev_count < len(chain):
+            result.extend(chain[prev_count:])
 
-        return prev_q, next_q
+        return result
 
     # ── 物品提取 ──
 

@@ -1,18 +1,10 @@
-"""
-SQLite 数据库模型定义
-
-表结构：
-- zones: 区域字典
-- categories: 任务类型字典
-- factions: 阵营字典
-- quests: 任务主表
-"""
+"""SQLite 数据库模型定义"""
 
 from dataclasses import dataclass, field
 from typing import Optional
 
 # ──────────────────────────────────────────────
-# 字典表数据
+# 区域 / 类型 / 阵营 字典
 # ──────────────────────────────────────────────
 
 ZONES: dict[int, str] = {
@@ -53,10 +45,9 @@ FACTIONS: dict[int, str] = {
 @dataclass
 class Quest:
     """任务完整数据模型"""
-    # 列表页数据
     quest_id: int
-    name: str
-    name_en: str = ""            # 英文名（nfuwow 特有）
+    name: str                     # 中文名（优先），英文名兜底
+    name_en: str = ""             # 英文名
     level: int = 0
     req_level: int = 0
     zone_id: int = 0
@@ -64,23 +55,34 @@ class Quest:
     side_id: int = 0
     xp: int = 0
     money: int = 0
-    item_rewards: str = ""       # JSON: [[item_id, qty], ...]
-    item_choices: str = ""       # JSON: [[item_id, qty], ...]
-    rep_rewards: str = ""        # JSON: [[faction_id, rep], ...]
+    item_rewards: str = ""        # JSON: [[item_id, qty], ...]
+    item_choices: str = ""        # JSON: [[item_id, qty], ...]
+    rep_rewards: str = ""         # JSON: [[faction_id, rep], ...]
     flags: int = 0
 
     # 详情页数据
-    objectives: str = ""         # 任务目标/引导（如：和XXX谈话）
-    description: str = ""        # 任务描述
-    progress: str = ""           # 进行文本
-    completion: str = ""         # 完成文本
-    start_npc: Optional[int] = None  # 接取NPC ID
-    end_npc: Optional[int] = None    # 完成NPC ID
-    prev_quest_id: Optional[int] = None  # 前置任务ID
-    next_quest_id: Optional[int] = None  # 后续任务ID
+    objectives: str = ""          # 任务目标/引导
+    description: str = ""         # 任务描述
+    progress: str = ""            # 进行文本
+    completion: str = ""          # 完成文本
+    start_npc: Optional[int] = None   # 接取NPC ID
+    end_npc: Optional[int] = None     # 完成NPC ID
+    series_ids: str = ""          # JSON: [prev_id, current_id, next_id, ...]
     has_detail: bool = False
 
-    # 分类冗余字段（方便查询）
+    # 冗余分类名
     zone_name: str = ""
     category_name: str = ""
     faction_name: str = ""
+
+
+# ──────────────────────────────────────────────
+# NPC 数据模型
+# ──────────────────────────────────────────────
+
+@dataclass
+class Npc:
+    """NPC 数据模型"""
+    npc_id: int
+    name: str = ""
+    name_en: str = ""

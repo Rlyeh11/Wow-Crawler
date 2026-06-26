@@ -1,5 +1,8 @@
-"""
-SQLite 数据库连接与表管理
+"""SQLite 数据库连接与表管理
+
+两套独立数据库：
+  data/tbc_quests.db     — 旧 80.dvg.cn 数据
+  data/nfuwow_quests.db  — 新版 nfuwow 数据
 """
 
 import sqlite3
@@ -9,22 +12,23 @@ from typing import Optional
 from src.database.models import ZONES, CATEGORIES, FACTIONS
 
 DB_DIR = "data"
-DB_FILENAME = "tbc_quests.db"
+OLD_DB = "tbc_quests.db"
+NFUWOW_DB = "nfuwow_quests.db"
 
 
-def _migrate_cols(cursor: sqlite3.Cursor, cols: list[tuple[str, str]]) -> None:
+def _migrate_cols(cursor: sqlite3.Cursor, table: str, cols: list[tuple[str, str]]) -> None:
     """安全添加列（列已存在时跳过）"""
     for col_name, col_def in cols:
         try:
-            cursor.execute(f"ALTER TABLE quests ADD COLUMN {col_name} {col_def}")
+            cursor.execute(f"ALTER TABLE {table} ADD COLUMN {col_name} {col_def}")
         except sqlite3.OperationalError:
             pass
 
 
-def get_db_path() -> str:
+def get_db_path(db_name: str = NFUWOW_DB) -> str:
     """获取数据库文件路径"""
     os.makedirs(DB_DIR, exist_ok=True)
-    return os.path.join(DB_DIR, DB_FILENAME)
+    return os.path.join(DB_DIR, db_name)
 
 
 def get_connection(db_path: Optional[str] = None) -> sqlite3.Connection:
@@ -37,8 +41,13 @@ def get_connection(db_path: Optional[str] = None) -> sqlite3.Connection:
     return conn
 
 
-def init_database(conn: sqlite3.Connection) -> None:
-    """初始化数据库表结构和字典数据"""
+def init_database(conn: sqlite3.Connection, has_npcs: bool = False) -> None:
+    """初始化数据库表结构和字典数据
+
+    Args:
+        conn: 数据库连接
+        has_npcs: 是否包含 npcs 表（nfuwow 专属）
+    """
     cursor = conn.cursor()
 
     # ── 区域表 ──
@@ -49,10 +58,7 @@ def init_database(conn: sqlite3.Connection) -> None:
         )
     """)
     for zid, zname in ZONES.items():
-        cursor.execute(
-            "INSERT OR IGNORE INTO zones (id, name) VALUES (?, ?)",
-            (zid, zname),
-        )
+        cursor.execute("INSERT OR IGNORE INTO zones (id, name) VALUES (?, ?)", (zid, zname))
 
     # ── 任务类型表 ──
     cursor.execute("""
@@ -62,10 +68,7 @@ def init_database(conn: sqlite3.Connection) -> None:
         )
     """)
     for cid, cname in CATEGORIES.items():
-        cursor.execute(
-            "INSERT OR IGNORE INTO categories (id, name) VALUES (?, ?)",
-            (cid, cname),
-        )
+        cursor.execute("INSERT OR IGNORE INTO categories (id, name) VALUES (?, ?)", (cid, cname))
 
     # ── 阵营表 ──
     cursor.execute("""
@@ -75,10 +78,18 @@ def init_database(conn: sqlite3.Connection) -> None:
         )
     """)
     for fid, fname in FACTIONS.items():
-        cursor.execute(
-            "INSERT OR IGNORE INTO factions (id, name) VALUES (?, ?)",
-            (fid, fname),
+        cursor.execute("INSERT OR IGNORE INTO factions (id, name) VALUES (?, ?)", (fid, fname))
+
+    # ── 物品表 ──
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS items (
+            id       INTEGER PRIMARY KEY,
+            name     TEXT DEFAULT '',
+            quality  INTEGER DEFAULT 0,
+            icon     TEXT DEFAULT '',
+            source   TEXT DEFAULT 'list'
         )
+    """)
 
     # ── 任务主表 ──
     cursor.execute("""
@@ -103,8 +114,7 @@ def init_database(conn: sqlite3.Connection) -> None:
             completion     TEXT DEFAULT '',
             start_npc      INTEGER,
             end_npc        INTEGER,
-            prev_quest_id  INTEGER,
-            next_quest_id  INTEGER,
+            series_ids     TEXT DEFAULT '',
             has_detail     INTEGER DEFAULT 0,
             zone_name      TEXT DEFAULT '',
             category_name  TEXT DEFAULT '',
@@ -113,26 +123,24 @@ def init_database(conn: sqlite3.Connection) -> None:
         )
     """)
 
-    # ── 物品表 ──
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS items (
-            id       INTEGER PRIMARY KEY,
-            name     TEXT DEFAULT '',
-            quality  INTEGER DEFAULT 0,
-            icon     TEXT DEFAULT '',
-            source   TEXT DEFAULT 'list'   -- list=列表页, detail=详情页
-        )
-    """)
-
     # ── 向后兼容 ──
-    _migrate_cols(cursor, [
+    _migrate_cols(cursor, "quests", [
         ("objectives", "TEXT DEFAULT ''"),
         ("name_en", "TEXT DEFAULT ''"),
         ("start_npc", "INTEGER"),
         ("end_npc", "INTEGER"),
-        ("prev_quest_id", "INTEGER"),
-        ("next_quest_id", "INTEGER"),
+        ("series_ids", "TEXT DEFAULT ''"),
     ])
+
+    # ── NPC 表（nfuwow 专属）──
+    if has_npcs:
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS npcs (
+                id       INTEGER PRIMARY KEY,
+                name     TEXT DEFAULT '',
+                name_en  TEXT DEFAULT ''
+            )
+        """)
 
     # ── 索引 ──
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_quests_zone ON quests(zone_id)")
