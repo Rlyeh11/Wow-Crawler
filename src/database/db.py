@@ -12,6 +12,15 @@ DB_DIR = "data"
 DB_FILENAME = "tbc_quests.db"
 
 
+def _migrate_cols(cursor: sqlite3.Cursor, cols: list[tuple[str, str]]) -> None:
+    """安全添加列（列已存在时跳过）"""
+    for col_name, col_def in cols:
+        try:
+            cursor.execute(f"ALTER TABLE quests ADD COLUMN {col_name} {col_def}")
+        except sqlite3.OperationalError:
+            pass
+
+
 def get_db_path() -> str:
     """获取数据库文件路径"""
     os.makedirs(DB_DIR, exist_ok=True)
@@ -76,6 +85,7 @@ def init_database(conn: sqlite3.Connection) -> None:
         CREATE TABLE IF NOT EXISTS quests (
             id             INTEGER PRIMARY KEY,
             name           TEXT NOT NULL,
+            name_en        TEXT DEFAULT '',
             level          INTEGER DEFAULT 0,
             req_level      INTEGER DEFAULT 0,
             zone_id        INTEGER DEFAULT 0,
@@ -91,6 +101,10 @@ def init_database(conn: sqlite3.Connection) -> None:
             description    TEXT DEFAULT '',
             progress       TEXT DEFAULT '',
             completion     TEXT DEFAULT '',
+            start_npc      INTEGER,
+            end_npc        INTEGER,
+            prev_quest_id  INTEGER,
+            next_quest_id  INTEGER,
             has_detail     INTEGER DEFAULT 0,
             zone_name      TEXT DEFAULT '',
             category_name  TEXT DEFAULT '',
@@ -110,11 +124,15 @@ def init_database(conn: sqlite3.Connection) -> None:
         )
     """)
 
-    # ── 向后兼容：如果缺少 objectives 列则添加 ──
-    try:
-        cursor.execute("ALTER TABLE quests ADD COLUMN objectives TEXT DEFAULT ''")
-    except sqlite3.OperationalError:
-        pass
+    # ── 向后兼容 ──
+    _migrate_cols(cursor, [
+        ("objectives", "TEXT DEFAULT ''"),
+        ("name_en", "TEXT DEFAULT ''"),
+        ("start_npc", "INTEGER"),
+        ("end_npc", "INTEGER"),
+        ("prev_quest_id", "INTEGER"),
+        ("next_quest_id", "INTEGER"),
+    ])
 
     # ── 索引 ──
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_quests_zone ON quests(zone_id)")

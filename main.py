@@ -32,7 +32,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True, help="子命令")
 
     # ── quests 子命令 ──
-    q_parser = sub.add_parser("quests", help="爬取任务数据")
+    q_parser = sub.add_parser("quests", help="爬取任务数据（80.dvg.cn，旧版）")
     q_parser.add_argument(
         "--zone", "-z", type=int, action="append", dest="zones",
         help="区域ID（可多次指定），不指定则爬取全部5个区域",
@@ -40,6 +40,21 @@ def build_parser() -> argparse.ArgumentParser:
     q_parser.add_argument(
         "--list-zones", action="store_true",
         help="列出所有可用区域",
+    )
+
+    # ── nfuwow 子命令（新版）──
+    nf_parser = sub.add_parser("nfuwow", help="爬取任务数据（db.nfuwow.com/80，新版，含NPC/前置后续）")
+    nf_parser.add_argument(
+        "--zone", "-z", type=int, action="append", dest="nf_zones",
+        help="区域ID（可多次指定），不指定则全部6区域（含北郡山谷）",
+    )
+    nf_parser.add_argument(
+        "--list-zones", action="store_true",
+        help="列出所有可用区域",
+    )
+    nf_parser.add_argument(
+        "--items", action="store_true",
+        help="同时提取物品数据",
     )
 
     # ── query 子命令 ──
@@ -123,6 +138,29 @@ async def cmd_quests(args: argparse.Namespace) -> int:
     crawler = DvgQuestCrawler()
     try:
         total = await crawler.crawl_all_zones(zone_ids=args.zones)
+        print(f"\n数据已保存到: data/tbc_quests.db")
+        return total
+    finally:
+        await crawler.close()
+
+
+# ── nfuwow ──
+
+async def cmd_nfuwow(args: argparse.Namespace) -> int:
+    if args.list_zones:
+        print("可用区域:")
+        for zid, zname in sorted(ZONES.items()):
+            print(f"  {zid:>3} = {zname}")
+        return 0
+
+    from src.crawlers.nfuwow_quests import NfuwowQuestCrawler
+
+    crawler = NfuwowQuestCrawler()
+    try:
+        total = await crawler.crawl_all_zones(zone_ids=args.nf_zones)
+        if args.items:
+            item_total = await crawler.crawl_items()
+            print(f"  物品: {item_total} 条")
         print(f"\n数据已保存到: data/tbc_quests.db")
         return total
     finally:
@@ -389,6 +427,9 @@ def cli():
 
     if args.command == "quests":
         total = asyncio.run(cmd_quests(args))
+        sys.exit(0 if total is not None and total > 0 else 1)
+    elif args.command == "nfuwow":
+        total = asyncio.run(cmd_nfuwow(args))
         sys.exit(0 if total is not None and total > 0 else 1)
     elif args.command == "query":
         sys.exit(cmd_query(args))

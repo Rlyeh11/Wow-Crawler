@@ -16,10 +16,11 @@ from typing import Optional
 # ──────────────────────────────────────────────
 
 ZONES: dict[int, str] = {
-    12: "艾尔文森林",
-    40: "西部荒野",
+    9: "北郡山谷",
     10: "暮色森林",
+    12: "艾尔文森林",
     33: "荆棘谷",
+    40: "西部荒野",
     46: "燃烧平原",
 }
 
@@ -55,6 +56,7 @@ class Quest:
     # 列表页数据
     quest_id: int
     name: str
+    name_en: str = ""            # 英文名（nfuwow 特有）
     level: int = 0
     req_level: int = 0
     zone_id: int = 0
@@ -72,6 +74,10 @@ class Quest:
     description: str = ""        # 任务描述
     progress: str = ""           # 进行文本
     completion: str = ""         # 完成文本
+    start_npc: Optional[int] = None  # 接取NPC ID
+    end_npc: Optional[int] = None    # 完成NPC ID
+    prev_quest_id: Optional[int] = None  # 前置任务ID
+    next_quest_id: Optional[int] = None  # 后续任务ID
     has_detail: bool = False
 
     # 分类冗余字段（方便查询）
