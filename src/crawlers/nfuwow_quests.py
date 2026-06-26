@@ -65,7 +65,7 @@ class NfuwowQuestCrawler:
         self._emit(zone_name=zone_name)
 
         # 列表页
-        list_url = f"{self.HOST}/?quests=0.{zone_id}&domain=cn&power"
+        list_url = f"{self.HOST}/?quests=0.{zone_id}"
         r = await self.client.get(list_url)
         quests = self.parser.parse_list_page(r.text, zone_id)
 
@@ -85,7 +85,7 @@ class NfuwowQuestCrawler:
         # 详情页
         success = 0
         for i, quest in enumerate(quests, 1):
-            url = f"{self.HOST}/?quest={quest.quest_id}&domain=cn&power"
+            url = f"{self.HOST}/?quest={quest.quest_id}"
             try:
                 r2 = await self.client.get(url)
                 if self.parser.has_detail_page(r2.text):
@@ -122,7 +122,7 @@ class NfuwowQuestCrawler:
         """提取物品数据"""
         all_items: dict[int, dict] = {}
         for zone_id in sorted(ZONES.keys()):
-            url = f"{self.HOST}/?quests=0.{zone_id}&domain=cn&power"
+            url = f"{self.HOST}/?quests=0.{zone_id}"
             try:
                 r = await self.client.get(url)
                 items = self.parser.extract_items(r.text)

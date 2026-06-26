@@ -100,8 +100,10 @@ class NfuwowQuestParser:
         if obj:
             quest.objectives = obj
 
-        # 描述
+        # 描述（中英文标题均可）
         desc = cls._extract_section(html, "Description")
+        if not desc:
+            desc = cls._extract_section(html, "描述")
         if desc:
             quest.description = desc
 
