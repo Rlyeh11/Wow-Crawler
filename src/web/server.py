@@ -221,6 +221,19 @@ async def api_export(
                     from src.database.models import ZONES as _zones
                     row["zone_id"] = _zones.get(zid, zid)
 
+        # rep_rewards 声望ID → 中文名
+        if "rep_rewards" in (col_names if col_names else []):
+            from src.database.models import REP_FACTIONS as _rep
+            for row in rows:
+                raw = row.get("rep_rewards", "")
+                if raw:
+                    try:
+                        items = json.loads(raw)
+                        resolved = [[_rep.get(int(i[0]), f"未知({i[0]})"), i[1]] for i in items if isinstance(i, list) and len(i) >= 2]
+                        row["rep_rewards"] = json.dumps(resolved, ensure_ascii=False)
+                    except (json.JSONDecodeError, ValueError):
+                        pass
+
         # 物品名称解析
         resolve_items = with_items in ("1", "true", "yes")
         item_data: dict[int, dict] = {}

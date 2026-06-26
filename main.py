@@ -267,6 +267,8 @@ def cmd_export(args: argparse.Namespace) -> int:
         ts = time.strftime("%Y%m%d_%H%M%S")
         output_path = f"data/wow_quests_export_{ts}.csv"
 
+    import json as _json
+
     conn = get_connection()
     init_database(conn)
 
@@ -306,6 +308,19 @@ def cmd_export(args: argparse.Namespace) -> int:
                 zid = row.get("zone_id")
                 if zid is not None:
                     row["zone_id"] = ZONES.get(zid, zid)
+
+        # rep_rewards 声望ID → 中文名
+        if "rep_rewards" in cols:
+            from src.database.models import REP_FACTIONS as _rep
+            for row in rows:
+                raw = row.get("rep_rewards", "")
+                if raw:
+                    try:
+                        items = _json.loads(raw)
+                        resolved = [[_rep.get(int(i[0]), f"未知({i[0]})"), i[1]] for i in items if isinstance(i, list) and len(i) >= 2]
+                        row["rep_rewards"] = _json.dumps(resolved, ensure_ascii=False)
+                    except (_json.JSONDecodeError, ValueError):
+                        pass
 
         # 构建物品名称映射（如果启用了 --with-items）
         item_names: dict[int, str] = {}
