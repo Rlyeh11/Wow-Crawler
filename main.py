@@ -162,7 +162,13 @@ async def cmd_nfuwow(args: argparse.Namespace) -> int:
 
     crawler = NfuwowQuestCrawler()
     try:
-        total = await crawler.crawl_all_zones(zone_ids=args.nf_zones)
+        # 仅爬物品/NPC 时不重复爬任务
+        if args.nf_zones is None and not args.items and not args.npcs:
+            args.nf_zones = sorted(ZONES.keys())
+
+        total = 0
+        if args.nf_zones:
+            total = await crawler.crawl_all_zones(zone_ids=args.nf_zones)
         if args.items:
             item_total = await crawler.crawl_items()
             print(f"  物品: {item_total} 条")
@@ -268,23 +274,6 @@ FIELD_LABELS: dict[str, str] = {
 }
 
 
-def _fetch_item_name(item_id: int) -> str:
-    """从 nfuwow 网站获取物品名称"""
-    import httpx, re
-    try:
-        r = httpx.get(
-            f"https://db.nfuwow.com/80/?item={item_id}",
-            headers={"User-Agent": "Mozilla/5.0", "Accept-Language": "zh-CN,zh;q=0.9"},
-            timeout=10,
-        )
-        m = re.search(r"<h1>(.*?)</h1>", r.text)
-        if m:
-            return m.group(1).strip()
-    except Exception:
-        pass
-    return f"未知({item_id})"
-
-
 def cmd_export(args: argparse.Namespace) -> int:
     if args.list_fields:
         print("可用导出字段:")
@@ -374,11 +363,7 @@ def cmd_export(args: argparse.Namespace) -> int:
                             for item in items:
                                 if isinstance(item, list) and len(item) >= 2:
                                     iid = int(item[0])
-                                    if iid in item_names:
-                                        name = item_names[iid]
-                                    else:
-                                        name = _fetch_item_name(iid)
-                                        item_names[iid] = name  # 缓存
+                                    name = item_names.get(iid, f"未知({iid})")
                                     resolved.append([iid, item[1], name])
                             row[field] = _json.dumps(resolved, ensure_ascii=False)
                         except (_json.JSONDecodeError, ValueError):
