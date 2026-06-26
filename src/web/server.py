@@ -254,7 +254,11 @@ async def api_export(
                             for item in items:
                                 if isinstance(item, list) and len(item) >= 2:
                                     iid = int(item[0])
-                                    info = item_data.get(iid, {})
+                                    info = item_data.get(iid)
+                                    if info is None:
+                                        name = _fetch_item_name_sync(iid)
+                                        info = {"name": name, "icon": ""}
+                                        item_data[iid] = info
                                     icon_url = (
                                         f"https://wow.zamimg.com/images/wow/icons/medium/{info.get('icon', '')}.jpg"
                                         if info.get("icon") else ""
@@ -323,6 +327,23 @@ async def api_sources():
 
 
 # ── 字段配置 ──
+
+def _fetch_item_name_sync(item_id: int) -> str:
+    """从网站获取物品名称（同步，用于导出时补查缺失物品）"""
+    import httpx, re
+    try:
+        r = httpx.get(
+            f"https://db.nfuwow.com/80/?item={item_id}",
+            headers={"User-Agent": "Mozilla/5.0", "Accept-Language": "zh-CN,zh;q=0.9"},
+            timeout=10,
+        )
+        m = re.search(r"<h1>(.*?)</h1>", r.text)
+        if m:
+            return m.group(1).strip()
+    except Exception:
+        pass
+    return f"未知({item_id})"
+
 
 # CSV 中文表头
 FIELD_LABELS: dict[str, str] = {

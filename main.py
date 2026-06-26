@@ -268,6 +268,23 @@ FIELD_LABELS: dict[str, str] = {
 }
 
 
+def _fetch_item_name(item_id: int) -> str:
+    """从 nfuwow 网站获取物品名称"""
+    import httpx, re
+    try:
+        r = httpx.get(
+            f"https://db.nfuwow.com/80/?item={item_id}",
+            headers={"User-Agent": "Mozilla/5.0", "Accept-Language": "zh-CN,zh;q=0.9"},
+            timeout=10,
+        )
+        m = re.search(r"<h1>(.*?)</h1>", r.text)
+        if m:
+            return m.group(1).strip()
+    except Exception:
+        pass
+    return f"未知({item_id})"
+
+
 def cmd_export(args: argparse.Namespace) -> int:
     if args.list_fields:
         print("可用导出字段:")
@@ -344,8 +361,6 @@ def cmd_export(args: argparse.Namespace) -> int:
             cur = conn.execute("SELECT id, name FROM items WHERE name != ''")
             item_names = {r["id"]: r["name"] for r in cur.fetchall()}
 
-        # 转为 dict 并替换物品ID为名称
-        import json as _json
         out_rows = []
         for r in rows:
             row = dict(r)
@@ -359,7 +374,11 @@ def cmd_export(args: argparse.Namespace) -> int:
                             for item in items:
                                 if isinstance(item, list) and len(item) >= 2:
                                     iid = int(item[0])
-                                    name = item_names.get(iid, f"未知({iid})")
+                                    if iid in item_names:
+                                        name = item_names[iid]
+                                    else:
+                                        name = _fetch_item_name(iid)
+                                        item_names[iid] = name  # 缓存
                                     resolved.append([iid, item[1], name])
                             row[field] = _json.dumps(resolved, ensure_ascii=False)
                         except (_json.JSONDecodeError, ValueError):
